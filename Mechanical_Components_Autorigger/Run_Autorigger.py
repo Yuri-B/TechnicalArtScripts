@@ -36,185 +36,358 @@ def cancel_subAssemblies(*args):
 """
 # VIEW with UI here
 
-windowWidth = 512
 
-cmds.window("Mechanical Components Autorigger", width=windowWidth, sizeable=True, minimizeButton=True, maximizeButton=True)
+WINDOW = "mechanicalAutorigCreator"
+GRID = "assetBrowserGrid"
+CATEGORY_LIST = "assetBrowserCategories"
 
-# Main layout
-main_layout = cmds.columnLayout(adjustableColumn=True, rowSpacing=8, columnOffset=("both", 10))
+UI = {}
 
-# Two-tab interface
-tabs = cmds.tabLayout(innerMarginWidth=10,innerMarginHeight=10)
+#########
+# Features to be autorigged are here. Maybe separete them into a separate file
 
-# ==================================
-# TAB 1 - MECHANICAL COMPONENTS LIBRARY
-# ==================================
+ASSETS = [
+    {"name": "Rock Generator", "category": "Geometry",
+     "description": "Procedural rock generator."},
 
-tab_library = cmds.columnLayout(adjustableColumn=True, rowSpacing=8)
+    {"name": "Tree Generator", "category": "Geometry",
+     "description": "Procedural tree generator."},
 
-cmds.text(label="COMPONENT LIBRARY", font="boldLabelFont", height=30)
+    {"name": "Scatter Tool", "category": "Tools",
+     "description": "Distributes objects across a surface."},
 
-cmds.columnLayout(
-    adjustableColumn=False,
-    rowSpacing=8
-)
+    {"name": "Mesh Cleaner", "category": "Tools",
+     "description": "Mesh cleanup utility."},
 
-cmds.text(
-    label="test",
-    font="boldLabelFont",
-    height=30,
-    align="left"
-)
+    {"name": "Surface Shader", "category": "Materials",
+     "description": "Basic surface shader setup."},
 
-for i in range(5):
-    cmds.button(label="Item " + str(i + 1), height=25)
+    {"name": "Wood Material", "category": "Materials",
+     "description": "Procedural wood material."},
 
-cmds.text(
-    label="see how it goes",
-    font="boldLabelFont",
-    height=30,
-    align="left"
-)
+    {"name": "Character Rig", "category": "Rigs",
+     "description": "Character rig template."},
 
-#cmds.picture
-cmds.setParent("..")
-cmds.setParent("..")
-
-# ==================================
-# TAB 2 - COMPONENT EDITING TOOLS
-# ==================================
-
-tab_editor = cmds.columnLayout(
-    adjustableColumn=True,
-    rowSpacing=8
-)
+    {"name": "Vehicle Rig", "category": "Rigs",
+     "description": "Vehicle rig template."},
+]
 
 
-cmds.text(
-    label="EDITING TOOLS",
-    font="boldLabelFont",
-    height=30,
-    align="center"
-)
+#########
+# UPDATE INFORMATION PANEL
 
-#make this label appear if nothing is selected
-cmds.text(
-    label="Select mechanical components to edit them",
-    font="boldLabelFont",
-    height=20,
-    align="center"
-)
+def select_asset(asset):
 
-# Vertex utilities
-cmds.frameLayout(
-    label="Vertex Utilities",
-    collapsable=True,
-    collapse=False,
-    marginWidth=10,
-    marginHeight=10
-)
+    UI["selected"] = asset
 
-cmds.columnLayout(
-    adjustableColumn=True,
-    rowSpacing=6
-)
+    cmds.text(
+        UI["detail_name"],
+        edit=True,
+        label=asset["name"]
+    )
 
-cmds.button(
-    label="Select Connected Vertices",
-    height=32,
-    command=lambda *_: self.select_connected_vertices()
-)
+    cmds.text(
+        UI["detail_category"],
+        edit=True,
+        label="Category: " + asset["category"]
+    )
 
-cmds.button(
-    label="Select Border Vertices",
-    height=32
-)
+    cmds.text(
+        UI["detail_description"],
+        edit=True,
+        label=asset["description"]
+    )
 
-cmds.button(
-    label="Select Hard Edges",
-    height=32
-)
 
-cmds.setParent("..")
-cmds.setParent("..")
+#########
+# FILTER AND POPULATE ASSET GRID
 
-# Mesh utilities
-cmds.frameLayout(
-    label="Mesh Utilities",
-    collapsable=True,
-    collapse=False,
-    marginWidth=10,
-    marginHeight=10
-)
+def populate_grid(*args):
 
-cmds.columnLayout(
-    adjustableColumn=True,
-    rowSpacing=6
-)
+    category = cmds.textScrollList(
+        CATEGORY_LIST,
+        query=True,
+        selectItem=True
+    )
 
-cmds.button(
-    label="Freeze Transforms",
-    height=32,
-    command=lambda *_: self.freeze_transforms()
-)
+    category = category[0] if category else "All"
 
-cmds.button(
-    label="Delete History",
-    height=32,
-    command=lambda *_: self.delete_history()
-)
+    # Remove existing asset cards
+    children = cmds.gridLayout(
+        GRID,
+        query=True,
+        childArray=True
+    ) or []
 
-cmds.setParent("..")
-cmds.setParent("..")
+    for child in children:
+        cmds.deleteUI(child)
 
-cmds.setParent("..")
+    # Filter assets
+    filtered = []
 
-# Assign tab labels
-cmds.tabLayout(
-    tabs,
-    edit=True,
-    tabLabel=[
-        (tab_library, "create components"),
-        (tab_editor, "editing tools")
-    ]
-)
+    for asset in ASSETS:
 
-"""          
-tabs = cmds.tabLayout(innerMarginWidth=8, innerMarginHeight=8)
-#UNBIND COMMANDS FIRST
-tab_1 = cmds.columnLayout(  rowSpacing=8, rowSpacing=8 )
-tab_2 - cmds.columnLayout( adjustableColumn=True, rowSpacing=8 )
-cmds.text( label='', align="left" )
-cmds.text( label='Create Control Name Prefix', align="left" )
-cmds.textField('controlNamePrefix', editable=True, text='', width=windowWidth)
-cmds.text( label='', align="left" )
-# backgroundColor=[0,0.3,0.5],
-#cmds.button(width=windowWidth, label="Create Exploded View Controls", align="left", command=createMasterControls)
-cmds.button(width=windowWidth, label="Launch Autorig Editor", align="left")
-cmds.text( label='', align="left" )
-cmds.setParent( '..' )
+        category_match = (
+            category == "All"
+            or asset["category"] == category
+        )
 
-child2 = cmds.rowColumnLayout( numberOfColumns=2 )
-cmds.text( label='', align="left" )
-cmds.text( label='Child Controls', align="left" )
-cmds.text( label='', align="left" )
-cmds.text( label='Randomize positions', align="left" )
-cmds.floatSliderGrp('positionRandomizer_UIctrl', field=True, minValue=-0.0, maxValue=10.0, fieldMinValue=0.0, fieldMaxValue=10.0, value=0, changeCommand=randomizeChildControls, width=windowWidth )
-cmds.text( label='Translate child controls proportionally', align="left" )
-cmds.floatSliderGrp('proportionalTranslate_UIctrl', field=True, minValue=-0.0, maxValue=10.0, fieldMinValue=0.0, fieldMaxValue=10.0, value=0, changeCommand=proportionalTranslateControls, width=windowWidth )
-cmds.separator()
-#cmds.text( label='Randomize axes', align="left" )
-cmds.text( label='', align="left" )
-cmds.text( label='Randomize control rotations', align="left" )
-cmds.floatSliderGrp('rotationRandomizer_UIctrl', field=True, minValue=-0.0, maxValue=360.0, fieldMinValue=0.0, fieldMaxValue=360.0, value=0, changeCommand=randomizeRotationChildControls, width=windowWidth )
-cmds.text( label='', align="left" )
-cmds.separator()
-cmds.button(width=windowWidth, label="Reset Positions", align="left", command=resetControlPositions)
-cmds.button(width=windowWidth, label="Reset Rotations", align="right", command=resetControlRotations)
-cmds.text( label='', align="left" )
-cmds.setParent( '..' )
+        #if category_match and search_match:
+        if category_match:
+            filtered.append(asset)
 
-cmds.tabLayout( tabs, edit=True, tabLabel=((child1, 'Create New Controls'), (child2, 'Edit Controls')), width=windowWidth )
+    # Populate grid
+    cmds.setParent(GRID)
+
+    for asset in filtered:
+
+        cmds.iconTextButton(
+            style="textOnly",
+            label=asset["name"],
+            width=145,
+            height=85,
+            command=lambda *args, a=asset: select_asset(a)
+        )
+
+
+#########
+# MAIN WINDOW
+windowWidth = 900
+
+def create_mode_all_panels_on_left(tab_library):
+    
+    # MAIN THREE-PANEL AREA
+    browser_layout = cmds.rowLayout(
+        numberOfColumns=2,
+        adjustableColumn=2,
+        columnWidth3=(175, 540, 220),
+        columnAttach=[
+            (1, "both", 5),
+            (2, "both", 5),
+            (3, "both", 5)
+        ]
+    )
+
+    create_mode_left_panels(browser_layout)
+    create_mode_center_panels(browser_layout)
+
+    
+
+    
+
+    cmds.setParent(tab_library)
+ 
+    
+
+def create_mode_left_panels(browser_layout):
+    #########
+    # LEFT PANEL: CATEGORIES
+
+    cmds.frameLayout(
+        label="Categories",
+        collapsable=False
+    )
+
+    cmds.textScrollList(
+        CATEGORY_LIST,
+        allowMultiSelection=False,
+        append=[
+            "All",
+            "Geometry",
+            "Materials",
+            "Tools",
+            "Rigs"
+        ],
+        selectItem="All",
+        selectCommand=populate_grid
+    )
+
+    cmds.setParent(browser_layout)
+
+
+def create_mode_center_panels(browser_layout):
+
+    #########
+    # CENTER PANEL: ASSET GRID
+    assets_frame = cmds.frameLayout(
+        label="Assets",
+        collapsable=False
+    )
+
+    cmds.scrollLayout(
+        childResizable=True
+    )
+
+    cmds.gridLayout(
+        GRID,
+        numberOfColumns=3,
+        cellWidthHeight=(155, 95),
+        autoGrow=True
+    )
+
+    cmds.setParent(browser_layout)
+
+
+def edit_mode_content(tab_editor):
+    """
+    cmds.text(
+        label="Select mechanical components to edit them",
+        font="boldLabelFont",
+        height=20,
+        align="center"
+    )
+    """
+
+    # Vertex utilities
+    cmds.frameLayout(
+        label="Vertex Utilities",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=10
+    )
+
+    cmds.columnLayout(
+        adjustableColumn=True,
+        rowSpacing=6
+    )
+
+    cmds.button(
+        label="Select Connected Vertices",
+        height=32,
+    )
+
+    cmds.button(
+        label="Select Border Vertices",
+        height=32
+    )
+
+    cmds.button(
+        label="Select Hard Edges",
+        height=32
+    )
+
+    cmds.setParent(tab_editor)
+
+    # Mesh utilities
+    cmds.frameLayout(
+        label="Mesh Utilities",
+        collapsable=True,
+        collapse=False,
+        marginWidth=10,
+        marginHeight=10
+    )
+
+    cmds.columnLayout(
+        adjustableColumn=True,
+        rowSpacing=6
+    )
+
+    cmds.button(
+        label="Freeze Transforms",
+        height=32,
+    )
+
+    cmds.button(
+        label="Delete History",
+        height=32,
+    )
+
+    cmds.setParent(tab_editor)
+
+
+def initialize_window():
+    ######THIS IS THE MAIN FUNCTION
+    if cmds.window(WINDOW, exists=True):
+        cmds.deleteUI(WINDOW)
+
+    cmds.window(
+        WINDOW,
+        title="Mechanical Components Autorigger",
+        widthHeight=(windowWidth, 600),
+        sizeable=True,
+        minimizeButton=True, 
+        maximizeButton=True
+    )
+
+    # Two-tab interface
+    tabs = cmds.tabLayout(
+        innerMarginWidth=10, 
+        innerMarginHeight=10
+    )
+
+    cmds.setParent(tabs)
+
+    ##########
+    ##########
+    # TAB 1 - MECHANICAL COMPONENTS LIBRARY
+    ###
+
+    tab_library = cmds.columnLayout(
+        adjustableColumn=True, 
+        rowSpacing=8
+    )
+
+    cmds.text(
+        label="COMPONENT LIBRARY", 
+        font="boldLabelFont", 
+        height=30
+    )
+
+    create_mode_all_panels_on_left(tab_library)
+
+    cmds.setParent("..")
+
+    
+    #have the create mode on the left panel
+
+    #########
+    #########
+    # TAB 2 - COMPONENT EDITING TOOLS
+    ###
+
+    tab_editor = cmds.columnLayout(
+        adjustableColumn=True,
+        rowSpacing=8
+    )
+
+    cmds.text(
+        label="EDITING TOOLS",
+        font="boldLabelFont",
+        height=30,
+        align="center"
+    )
+
+    edit_mode_content(tab_editor)
+
+    cmds.setParent("..")
+
+    #populate with edit mode content
+    
+
+    #EDIT TAB NAMES
+    # Assign tab labels
+
+    cmds.tabLayout(
+        tabs,
+        edit=True,
+        tabLabel=[
+            (tab_library, "create components"),
+            (tab_editor, "editing tools")
+        ]
+    )
+    
+    cmds.showWindow()
+
+    
+initialize_window()
+
 """
-cmds.showWindow()
+UI["selected"] = None
+populate_grid()
+"""
+
+
+
+
 
